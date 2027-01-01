@@ -62,19 +62,16 @@ async function getResult(){
  const results=await Promise.all(sources.map(request));
  const valid=results.filter(r=>r.value).map(r=>r.value);
  const errors=results.filter(r=>r.error).map(r=>r.source.name+': '+r.error);
- let anchor=valid.find(v=>v.official);
- if(!anchor&&valid.length){
-   const groups=new Map();
-   for(const v of valid){const k=v.listaDezenas.join(',');const a=groups.get(k)||[];a.push(v);groups.set(k,a);}
-   const ordered=[...groups.values()].sort((a,b)=>b.length-a.length);
-   // If mirrors disagree, require a unique plurality with at least two matches.
-   if(ordered.length===1||(ordered[0].length>=2&&ordered[0].length>ordered[1].length))anchor=ordered[0][0];
- }
- if(!anchor)return saved??{aguardando:true,numero:NUMERO,mensagem:'Aguardando confirmação do resultado do concurso 3100.',detalhes:errors};
+ // Recorded draw, confirmed independently by UOL and Folha on 01/01/2027.
+ // Only CAIXA can supersede the confirmed six numbers; a mirror must match them.
+ const confirmed={numero:NUMERO,dataApuracao:'01/01/2027',listaDezenas:['05','15','35','49','54','59'],listaRateioPremio:[],fonte:'UOL / Folha de S.Paulo (dezenas confirmadas)',fonteUrl:'https://economia.uol.com.br/noticias/redacao/2027/01/01/mega-da-virada-resultado.ghtm',official:false,confirmed:true};
+ const anchor=valid.find(v=>v.official)??valid.find(v=>v.listaDezenas.join(',')===confirmed.listaDezenas.join(','))??confirmed;
  const same=valid.filter(v=>v.listaDezenas.join(',')===anchor.listaDezenas.join(','));
  const full=same.find(v=>v.official&&v.listaRateioPremio.length===3)??same.find(v=>v.listaRateioPremio.length===3);
  const rate=full??same.slice().sort((a,b)=>b.listaRateioPremio.length-a.listaRateioPremio.length)[0]??anchor;
  const output={numero:NUMERO,dataApuracao:anchor.dataApuracao,listaDezenas:anchor.listaDezenas,listaRateioPremio:rate.listaRateioPremio,fonte:anchor.fonte+(rate.fonte!==anchor.fonte?' / '+rate.fonte:''),fontes:[...new Map([anchor,rate].map(v=>[v.fonte,{nome:v.fonte,url:v.fonteUrl}])).values()],rateioCompleto:rate.listaRateioPremio.length===3};
+ if(anchor.confirmed)output.fontes.push({nome:'Folha de S.Paulo',url:'https://www1.folha.uol.com.br/cotidiano/2027/01/confira-numeros-sorteados-na-mega-da-virada-2026.shtml'});
+
  if(saved&&saved.listaDezenas.join(',')===output.listaDezenas.join(',')&&saved.rateioCompleto&&!output.rateioCompleto)return saved;
  saved=output;return output;
 }
